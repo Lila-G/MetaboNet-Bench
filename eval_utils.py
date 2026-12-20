@@ -88,22 +88,26 @@ def bootstrap_mean_ci(values, n_bootstrap, ci, rng, seed, device, batch_size,
     return float(estimate), float(lower), float(upper)
 
 
-def dts_zones(labels, predictions, dts_grid_path, extent=(-62, 835, -47, 646)):
-    import matplotlib.pyplot as plt
+# Diabetes Technology Society error grid, zone boundaries from Klonoff et al. 2024,
+# J Diabetes Sci Technol 18(6):1346-1361, Supplemental Appendix 2, Table A1.
+# Upper boundary k (prediction above reference): pred = flat for ref <= 50,
+# else slope * (ref - 50) + flat.
+DTS_UPPER = [(60.0, 540 / 450), (86.5, 513.5 / 297), (124.0, 476 / 191), (179.0, 421 / 117)]
+# Lower boundary k (prediction below reference): none for ref <= ref0,
+# else slope * (ref - ref0) + 50.
+DTS_LOWER = [(62.5, 430 / 537.5), (97.5, 257 / 502.5), (153.0, 147 / 447), (238.0, 76 / 362)]
 
-    zone_rgb = {
-        'A': np.array([0.5647059, 0.72156864, 0.5019608], dtype=np.float32),
-        'B': np.array([1.0039216, 1.0039216, 0.59607846], dtype=np.float32),
-        'C': np.array([0.972549, 0.8156863, 0.5647059], dtype=np.float32),
-        'D': np.array([0.9411765, 0.53333336, 0.5019608], dtype=np.float32),
-        'E': np.array([0.78431374, 0.53333336, 0.65882355], dtype=np.float32),
-    }
-    r, p = map(lambda x: np.asarray(x).ravel(), (labels, predictions))
-    img = plt.imread(dts_grid_path).astype(np.float32)
-    h, w = img.shape[:2]
-    xmin, xmax, ymin, ymax = extent
-    x = np.round((r - xmin) / (xmax - xmin) * (w - 1)).astype(int)
-    y = np.round((ymax - p) / (ymax - ymin) * (h - 1)).astype(int)
-    keys = np.array(list(zone_rgb), dtype='<U1')
-    colors = np.stack([zone_rgb[k] for k in keys])
-    return keys[np.argmin(((img[y, x, :3][:, None] - colors) ** 2).sum(-1), axis=1)]
+
+def dts_zones(labels, predictions):
+    """DTS error grid zone (A..E) of every (reference, prediction) pair.
+
+    Each boundary crossed, above or below the reference, moves the pair one
+    zone away from A.
+    """
+    r, p = (np.asarray(x, dtype=np.float64).ravel() for x in (labels, predictions))
+    k = np.zeros(r.shape, dtype=int)
+    for (flat, up), (ref0, low) in zip(DTS_UPPER, DTS_LOWER):
+        upper = np.where(r <= 50, flat, up * (r - 50) + flat)
+        lower = np.where(r <= ref0, 0.0, low * (r - ref0) + 50)
+        k += (p > upper) | (p < lower)
+    return np.array(list('ABCDE'))[k]

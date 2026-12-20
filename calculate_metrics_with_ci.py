@@ -56,7 +56,6 @@ def _bootstrap_metrics(pred, label, n_bootstrap, ci, rng, seed, device, bootstra
 
 def dts_confidence_intervals(
     df,
-    dts_grid_path,
     horizon_minutes=30,
     by_split=False,
     n_bootstrap=1000,
@@ -77,7 +76,7 @@ def dts_confidence_intervals(
             if hdf.empty:
                 continue
             zones = dts_zones(
-                hdf["label"].to_numpy(), hdf[prediction_col].to_numpy(), dts_grid_path)
+                hdf["label"].to_numpy(), hdf[prediction_col].to_numpy())
             row = {
                 "model": model,
                 "split_type": split_type,
@@ -220,12 +219,6 @@ def bootstrap_confidence_intervals(
     show_default=True,
     help="Where to save DTS zone confidence intervals.",
 )
-@click.option(
-    "--dts_grid_path",
-    type=click.Path(exists=True, path_type=Path),
-    default=Path("data/dts_grid.png"),
-    show_default=True,
-)
 @click.option("--dts_horizon_minutes", type=int, default=30, show_default=True)
 @click.option("--skip_dts", is_flag=True, help="Only calculate RMSE/MARD CIs.")
 @click.option("--n_bootstrap", type=int, default=1000, show_default=True)
@@ -257,7 +250,6 @@ def main(
     input_path,
     output_path,
     dts_output_path,
-    dts_grid_path,
     dts_horizon_minutes,
     skip_dts,
     n_bootstrap,
@@ -294,7 +286,6 @@ def main(
     if not skip_dts:
         dts_df = dts_confidence_intervals(
             df,
-            dts_grid_path=dts_grid_path,
             horizon_minutes=dts_horizon_minutes,
             by_split=by_split,
             n_bootstrap=n_bootstrap,
