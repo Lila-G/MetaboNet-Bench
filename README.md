@@ -147,8 +147,8 @@ the predictions, the second writes a small summary that every figure reads.
 ## Hypo- and hyperglycemia alarms
 
 [events/](events/README.md) evaluates the models as alarms: a forecast every
-5 min on the benchmark's windows, hypo (< 70, < 54 mg/dL) and hyper (> 180,
-> 250 mg/dL) events in the measured CGM, sensitivity, false alarms per day
+5 min on the benchmark's windows, hypo (< 70, < 54 mg/dL) and hyper (> 180,> 250 mg/dL) 
+events in the measured CGM, sensitivity, false alarms per day
 and lead time, with operating points chosen on the validation participants.
 
 ## Paper figures and tables
