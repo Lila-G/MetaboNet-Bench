@@ -33,7 +33,7 @@ def extract_patient_id(patient_id):
 def run_benchmark(model, df, batch_size=1, device='cpu'):
     """Run benchmark on a model and save results to parquet.
 
-    Windows follow data/windowing.py.
+    Windows follow data/windowing.py. Interpolated CGM targets are not scored.
     """
     model_runner = get_model(model.lower(), device=device)
     rules = rules_of(df)
@@ -62,6 +62,7 @@ def run_benchmark(model, df, batch_size=1, device='cpu'):
                 
                 # Convert to numpy arrays once
                 cgm_values = sequence_data['CGM'].values
+                observed = sequence_data['CGMObserved'].values
                 timestamps = sequence_data['DataDtTm'].values.astype(np.int64)
                 insulin_values = sequence_data['Insulin'].values
                 carbs_values = sequence_data['Carbs'].values
@@ -73,7 +74,8 @@ def run_benchmark(model, df, batch_size=1, device='cpu'):
                     
                     # Model input: last 180 timesteps (192 - 12)
                     model_input_cgm = cgm_window[-192:-12]
-                    label = cgm_window[-12:]
+                    # Interpolated targets get NaN and are dropped below.
+                    label = np.where(observed[end_idx - 12:end_idx], cgm_window[-12:], np.nan)
                     
                     # Corresponding timestamps, insulin, carbs (180 timesteps)
                     ts_window = timestamps[i:i+180]
@@ -139,6 +141,10 @@ def run_benchmark(model, df, batch_size=1, device='cpu'):
     
     # Convert to DataFrame and save
     results_df = pd.DataFrame(all_results)
+    if len(results_df) > 0:
+        interpolated = results_df['label'].isna()
+        print(f'Left out {int(interpolated.sum())} interpolated targets')
+        results_df = results_df[~interpolated].reset_index(drop=True)
     
     # Calculate and print metrics
     if len(results_df) > 0:
