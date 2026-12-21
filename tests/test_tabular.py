@@ -10,6 +10,8 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from data.config import load_config  # noqa: E402
+from data.preprocess import write_preprocessed  # noqa: E402
 from models.models import get_model  # noqa: E402
 
 
@@ -18,11 +20,11 @@ def test_train_tabular_and_load_ridge(tmp_path):
     df = pd.concat([pd.DataFrame({
         'PtID': f'p{i}', 'SequenceID': i, 'DatasetName': 'S', 'DataDtTm': ts,
         'CGM': 140 + 40 * np.sin(np.arange(400) / 20 + i),
-        'Insulin': 0.1, 'Carbs': 0.0, 'Keep': True,
+        'Insulin': 0.1, 'Carbs': 0.0, 'CGMObserved': True, 'MinutesSinceMeal': 0.0,
     }) for i in range(8)])
     # Validation holds other participants, as data/build_splits.py writes it.
-    df[df['SequenceID'] >= 6].to_parquet(tmp_path / 'val.parquet')
-    df[df['SequenceID'] < 6].to_parquet(tmp_path / 'train.parquet')
+    write_preprocessed(df[df['SequenceID'] >= 6], tmp_path / 'val.parquet', load_config())
+    write_preprocessed(df[df['SequenceID'] < 6], tmp_path / 'train.parquet', load_config())
     for args in (['ridge'], ['lightgbm', 'cgm']):
         subprocess.run([sys.executable, ROOT / 'train' / 'train_tabular.py',
                         args[0], tmp_path / 'train.parquet', tmp_path / 'val.parquet', tmp_path,

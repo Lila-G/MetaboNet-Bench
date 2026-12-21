@@ -59,10 +59,7 @@ FEATURE_SETS = {
     'cgm_insulin_carbs': ['CGM', 'Insulin', 'Carbs'],
 }
 
-SEQ_LEN = 180
-PRED_LEN = 12
-MIN_SEQUENCE_LENGTH = SEQ_LEN + PRED_LEN
-STEP_SIZE = 12
+from data.windowing import SEQ_LEN, PRED_LEN, WINDOW_LEN as MIN_SEQUENCE_LENGTH, rules_of, window_starts
 
 _CUDNN_BENCHMARK_SET = False
 _TF32_CONFIGURED = False
@@ -120,6 +117,7 @@ class GlucoseDataset(Dataset):
         self._build_windows(df)
 
     def _build_windows(self, df: pd.DataFrame):
+        rules = rules_of(df)
         for _, seq_data in df.groupby('SequenceID'):
             seq_len = len(seq_data)
             if seq_len < MIN_SEQUENCE_LENGTH:
@@ -132,10 +130,8 @@ class GlucoseDataset(Dataset):
             if self.featurize:
                 features = self.featurize(seq_data['DataDtTm'].values, cgm)
 
-            keep = seq_data['Keep'].values
-            for i in range(0, seq_len - MIN_SEQUENCE_LENGTH + 1, STEP_SIZE):
-                if not keep[i]:
-                    continue
+            # Windows every hour, kept under the rules of data/windowing.py.
+            for i in window_starts(seq_data, rules):
                 x = features[i:i + SEQ_LEN]
                 y = cgm[i + SEQ_LEN:i + MIN_SEQUENCE_LENGTH]
                 self.windows.append((x, y))

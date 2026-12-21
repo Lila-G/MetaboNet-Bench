@@ -2,7 +2,7 @@
 
 Each example is one benchmark window: features come from the last 24 of its
 180 input steps (CGM, and insulin and/or carbs by variant, plus hour of day),
-targets are the next 12 CGM values. Windows start every 12 steps, and
+targets are the next 12 CGM values. Windows follow data/windowing.py, and
 validation is the held-out participant file train/train.py also uses, so
 every model in the benchmark is fitted and validated on the same windows.
 
@@ -24,8 +24,9 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from data.build_splits import load_train_val  # noqa: E402
+from data.windowing import PRED_LEN, SEQ_LEN, rules_of, window_starts  # noqa: E402
 
-HISTORY, SEQ_LEN, PRED_LEN, STEP = 24, 180, 12, 12
+HISTORY = 24
 CHANNELS = {'cgm': ['CGM'], 'insulin': ['CGM', 'Insulin'],
             'carbs': ['CGM', 'Carbs'], 'all': ['CGM', 'Insulin', 'Carbs']}
 LGB_DIRS = {'cgm': 'lightgbm_cgm', 'insulin': 'lightgbm_insulin',
@@ -42,9 +43,9 @@ def windows(df, variant):
     """(features, targets) for every benchmark window in `df`."""
     xs, ys = [], []
     lags = np.arange(SEQ_LEN - HISTORY, SEQ_LEN)
+    rules = rules_of(df)
     for _, seq in df.groupby('SequenceID'):
-        starts = np.arange(0, len(seq) - SEQ_LEN - PRED_LEN + 1, STEP)
-        starts = starts[seq['Keep'].values[starts]]
+        starts = window_starts(seq, rules)
         if not len(starts):
             continue
         cols = [seq[c].values.astype(np.float32)[starts[:, None] + lags]

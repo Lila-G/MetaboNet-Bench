@@ -37,6 +37,7 @@ Example:
       --metabonet data/metabonet_public_test.parquet \\
       --out_dir data/splits
 """
+import sys
 from pathlib import Path
 
 import click
@@ -45,6 +46,10 @@ import pandas as pd
 import pyarrow as pa
 import pyarrow.compute as pc
 import pyarrow.parquet as pq
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from data.config import file_config  # noqa: E402
+from data.windowing import load_preprocessed  # noqa: E402
 
 KEYS = ['source_file', 'id']
 GROUPS = ['train', 'validation', 'test']
@@ -159,11 +164,15 @@ def check_outputs(pt: pd.DataFrame, out_dir: Path):
 
 
 def load_train_val(train_path, val_path):
-    """Read the preprocessed train and validation parquets.
+    """Read the preprocessed train and validation parquets (data/windowing.py).
 
-    Fails if they share a participant (DatasetName, PtID).
+    Fails if they share a participant (DatasetName, PtID) or were preprocessed
+    with different configurations.
     """
-    train, val = pd.read_parquet(train_path), pd.read_parquet(val_path)
+    if file_config(train_path) != file_config(val_path):
+        raise ValueError(f'{train_path} and {val_path} were preprocessed with different '
+                         'configurations')
+    train, val = load_preprocessed(train_path), load_preprocessed(val_path)
     shared = _participants(train) & _participants(val)
     if shared:
         raise ValueError(f'{len(shared)} participants are in both {train_path} and {val_path}')
