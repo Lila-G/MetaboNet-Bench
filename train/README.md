@@ -24,7 +24,8 @@ python data/build_splits.py \
    MetaboNet splits some test participants in time: their earlier rows are in
    its train split and go to training (`--use_train_rows_of none` leaves them
    out). `data/splits/participant_split.csv` lists the group of every
-   participant.
+   participant; [docs/DATA.md](../docs/DATA.md) gives the checks it runs and
+   the group sizes.
 
 3. Preprocess both files:
 
