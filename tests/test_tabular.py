@@ -1,5 +1,6 @@
 """End-to-end test: train Ridge and LightGBM on a tiny parquet, and load the
 committed Ridge weights through the benchmark registry."""
+import json
 import pickle
 import subprocess
 import sys
@@ -25,10 +26,18 @@ def test_train_tabular_and_load_ridge(tmp_path):
     # Validation holds other participants, as data/build_splits.py writes it.
     write_preprocessed(df[df['SequenceID'] >= 6], tmp_path / 'val.parquet', load_config())
     write_preprocessed(df[df['SequenceID'] < 6], tmp_path / 'train.parquet', load_config())
+    # Tune (Ridge alpha, two LightGBM trials), then train with the result.
+    data = [tmp_path / 'train.parquet', tmp_path / 'val.parquet']
+    tuned = tmp_path / 'tabular.json'
+    for args in (['ridge'], ['lightgbm', 'cgm', '--n_trials', '2', '--subset', '1']):
+        subprocess.run([sys.executable, ROOT / 'train' / 'tune_tabular.py',
+                        args[0], *data, tuned, *args[1:]], check=True)
+    params = json.loads(tuned.read_text())
+    assert set(params['ridge']) == {'cgm', 'insulin', 'carbs', 'all'}
+    assert params['lightgbm']['cgm']['early_stopping_rounds'] > 0
     for args in (['ridge'], ['lightgbm', 'cgm']):
         subprocess.run([sys.executable, ROOT / 'train' / 'train_tabular.py',
-                        args[0], tmp_path / 'train.parquet', tmp_path / 'val.parquet', tmp_path,
-                        *args[1:]], check=True)
+                        args[0], *data, tmp_path, *args[1:], '--hparams', tuned], check=True)
 
     x = np.full((2, 74), 140.0)
     x[:, -2:] = 0, 1  # hour_sin, hour_cos at midnight
