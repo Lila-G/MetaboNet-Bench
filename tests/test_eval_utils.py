@@ -1,11 +1,12 @@
-"""DTS error grid zones from the published boundaries."""
+"""DTS error grid zones from the published boundaries, and loading of result files."""
 import sys
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from eval_utils import cluster_bootstrap_mean_ci, dts_zones  # noqa: E402
+from eval_utils import cluster_bootstrap_mean_ci, dts_zones, load_results, model_result_files  # noqa: E402
 
 
 def test_dts_zones_at_known_points():
@@ -39,3 +40,11 @@ def test_participant_bootstrap_is_wider_when_participants_differ():
     # Close to the CI of the mean of 20 participant means, not of 1,000 rows.
     se = values.reshape(20, 50).mean(1).std(ddof=1) / np.sqrt(20)
     assert 0.8 < (hi - lo) / (2 * 1.96 * se) < 1.2
+
+
+def test_load_results_skips_combined_files(tmp_path):
+    row = {'horizon': [5], 'prediction': [100.0], 'label': [110.0]}
+    pd.DataFrame(row).to_parquet(tmp_path / 'zoh_results.parquet')
+    pd.DataFrame({'other': [1]}).to_parquet(tmp_path / 'combined_results.parquet')
+    assert [p.name for p in model_result_files(tmp_path)] == ['zoh_results.parquet']
+    assert load_results(tmp_path)['model'].tolist() == ['zoh']

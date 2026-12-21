@@ -74,14 +74,14 @@ Each input is read from a default path, which an environment variable can change
 The summary files come from the combined results of the benchmark (`README.md`, steps 4 to 6):
 
 ```bash
-python calculate_metrics_with_ci.py --input_path results/combined_results.parquet --by_split \
+python calculate_metrics_with_ci.py --input_path results_summary/combined_results.parquet --by_split \
     --output_path results_summary/metrics_with_ci_participant.csv \
     --dts_output_path results_summary/dts_zone_ci_participant.csv
-python calculate_metrics_with_ci.py --input_path results/combined_results.parquet \
+python calculate_metrics_with_ci.py --input_path results_summary/combined_results.parquet \
     --dts_horizon_minutes 60 --horizons 12 --no_include_overall --by_split \
     --output_path results_summary/metrics_h60.csv \
     --dts_output_path results_summary/dts_zone_ci_participant_h60.csv
-python paired_bootstrap.py --input_path results/combined_results.parquet --by_split \
+python paired_bootstrap.py --input_path results_summary/combined_results.parquet --by_split \
     --output_path results_summary/paired_differences.csv
 ```
 

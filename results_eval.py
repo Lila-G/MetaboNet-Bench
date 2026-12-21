@@ -8,7 +8,7 @@ from tqdm import tqdm
 import matplotlib.pyplot as plt
 import os
 
-from eval_utils import dts_zones, mard, prediction_columns, rmse
+from eval_utils import dts_zones, mard, model_result_files, prediction_columns, rmse
 
 
 def _find_column(df, candidates):
@@ -103,7 +103,7 @@ def load_results_with_split_column(results_dir="results", ds_path="data/metabone
             return None
 
         lookup = _build_split_lookup(test_df, patient_col, dataset_col)
-    result_files = sorted(results_dir.glob("*_results.parquet"))
+    result_files = model_result_files(results_dir)
     if not result_files:
         print(f"No *_results.parquet found in {results_dir}")
         return None
