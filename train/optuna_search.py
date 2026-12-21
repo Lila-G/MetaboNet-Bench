@@ -44,7 +44,7 @@ from train.train import (
     run_training_loop,
     get_dataloader_kwargs,
 )
-from data.build_splits import load_train_val
+from data.build_splits import load_train_val, sample_sequences
 from train.hparams import (
     AblationHyperParams,
     TrainHParams,
@@ -330,14 +330,15 @@ def _trials_for_model(
               help='MedianPruner: trials before pruning')
 @click.option('--pruner-n-warmup-steps', type=int, default=3,
               help='MedianPruner: epochs (steps) before pruning')
-@click.option('--subset-size', type=int, default=None,
-              help='Subset size to run the study on')
+@click.option('--subset-fraction', 'subset_fraction', type=float, default=1.0, show_default=True,
+              help='Run the study on this fraction of the sequences of train and of '
+                   'validation (whole sequences, drawn with --seed)')
 def main(
     data_path, val_data_path, device, n_trials, n_trials_lstm, n_trials_units, n_trials_gluforecast,
     max_epochs_per_trial, seed, models,
     tune_feature_sets, out_dir, study_name, num_workers,
     amp, tf32, no_pruner, pruner_n_startup_trials, pruner_n_warmup_steps,
-    subset_size,
+    subset_fraction,
     ):
     random.seed(seed)
     np.random.seed(seed)
@@ -345,9 +346,8 @@ def main(
 
     print(f'Loading {data_path} and {val_data_path} ...')
     train_df, val_df = load_train_val(data_path, val_data_path)
-    if subset_size is not None:
-        train_df = train_df.sample(min(subset_size, len(train_df)))
-        val_df = val_df.sample(min(subset_size, len(val_df)))
+    train_df = sample_sequences(train_df, subset_fraction, seed)
+    val_df = sample_sequences(val_df, subset_fraction, seed)
     print(f'  Train seq: {train_df["SequenceID"].nunique()}, '
           f'Val seq: {val_df["SequenceID"].nunique()}')
 

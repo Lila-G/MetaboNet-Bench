@@ -3,12 +3,13 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from data.build_splits import load_train_val  # noqa: E402
+from data.build_splits import load_train_val, sample_sequences  # noqa: E402
 from data.config import load_config  # noqa: E402
 from data.preprocess import write_preprocessed  # noqa: E402
 
@@ -64,3 +65,11 @@ def test_load_train_val_checks_participants_and_config(tmp_path):
     write_preprocessed(df.iloc[1:].assign(DatasetName='B'), tmp_path / 'val.parquet', other)
     with pytest.raises(ValueError, match='different configurations'):
         load_train_val(tmp_path / 'train.parquet', tmp_path / 'val.parquet')
+
+
+def test_sample_sequences_keeps_whole_sequences():
+    df = pd.DataFrame({'SequenceID': np.repeat(np.arange(10), 5), 'CGM': 1.0})
+    sub = sample_sequences(df, 0.3, seed=0)
+    assert sub['SequenceID'].nunique() == 3
+    assert (sub.groupby('SequenceID').size() == 5).all()
+    assert sample_sequences(df, 1.0, seed=0) is df

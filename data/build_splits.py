@@ -179,6 +179,18 @@ def load_train_val(train_path, val_path):
     return train, val
 
 
+def sample_sequences(df, fraction, seed):
+    """A random fraction of whole sequences (SequenceID), never single rows."""
+    if not 0 < fraction <= 1:
+        raise ValueError(f'fraction must be in (0, 1], got {fraction}')
+    if fraction == 1:
+        return df
+    ids = df['SequenceID'].unique()
+    keep = np.random.default_rng(seed).choice(
+        ids, size=max(1, int(round(fraction * len(ids)))), replace=False)
+    return df[df['SequenceID'].isin(keep)]
+
+
 def _participants(df):
     pairs = df[['DatasetName', 'PtID']].astype(str).drop_duplicates()
     return set(zip(pairs['DatasetName'], pairs['PtID']))
