@@ -74,11 +74,28 @@ python results_eval.py --results_dir results --output_path results/combined_resu
 ```bash
 python calculate_metrics_with_ci.py \
   --input_path results/combined_results.parquet \
-  --output_path results/metrics_with_ci.csv \
-  --device cuda
+  --output_path results/metrics_with_ci.csv
 ```
 
-Use `--skip_dts` to omit DTS error-grid confidence intervals.
+The bootstrap resamples whole participants (dataset + patient_id), because
+the predictions of one participant are correlated; `--bootstrap_unit
+prediction` resamples single predictions instead, which gives intervals that
+are too narrow (it can run on GPU with `--device cuda`). Use `--skip_dts` to
+omit DTS error-grid confidence intervals, and `--by_split` to add known and
+new participants.
+
+6. Optionally test the differences between models:
+
+```bash
+python paired_bootstrap.py \
+  --input_path results/combined_results.parquet \
+  --output_path results/paired_differences.csv
+```
+
+Every pair of models is compared on the targets that all models predicted,
+with the same participant resamples for both models. The output gives the
+RMSE, MARD, DTS zone A and DTS zones C-E differences with their 95 % CI and
+p-values, Holm-adjusted over the pairs of each horizon (`*_p_holm`).
 
 ## Tests
 
