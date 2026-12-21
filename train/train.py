@@ -459,6 +459,8 @@ def load_hparams_for_run(
 @click.option('--val_data_path', type=str, default='data/metabonet_validation.parquet',
               help='Path to the preprocessed validation parquet (participants held '
                    'out by data/build_splits.py)')
+@click.option('--checkpoint_dir', type=str, default='checkpoints', show_default=True,
+              help='Where to write <model>_<feature_set>.pth and training_summary.json')
 @click.option('--device', type=str, default='cpu',
               help='Device to train on (cpu, cuda, mps)')
 @click.option('--epochs', type=int, default=50,
@@ -482,8 +484,16 @@ def load_hparams_for_run(
               help='CUDA AMP (bf16 when supported; else fp16 + GradScaler)')
 @click.option('--tf32', is_flag=True, default=False,
               help='TF32 matmul on CUDA (recommended on H200 with fp32 matmuls)')
-def main(data_path, val_data_path, device, epochs, batch_size, lr, patience, models,
+def main(data_path, val_data_path, checkpoint_dir, device, epochs, batch_size, lr, patience, models,
          feature_sets, optuna_dir, hparams_json, num_workers, amp, tf32):
+    model_types = [m.strip() for m in models.split(',')]
+    feat_sets = [f.strip() for f in feature_sets.split(',')]
+    if 'gluformer' in model_types and feat_sets != ['cgm']:
+        # gluformer_features reads CGM (and time) only: other feature sets
+        # would train the same model again.
+        raise click.UsageError('Gluformer uses CGM only: train it with --feature_sets cgm, '
+                               'and the other models in a separate run.')
+
     print(f'Loading data from {data_path} and {val_data_path} ...')
     train_df, val_df = load_train_val(data_path, val_data_path)
     for name, d in (('Train', train_df), ('Val', val_df)):
@@ -495,9 +505,6 @@ def main(data_path, val_data_path, device, epochs, batch_size, lr, patience, mod
     base.train.batch_size = batch_size
     base.train.lr = lr
     base.train.patience = patience
-
-    model_types = [m.strip() for m in models.split(',')]
-    feat_sets = [f.strip() for f in feature_sets.split(',')]
 
     if hparams_json:
         json_model_type, ablation_hp = load_hparams_json(hparams_json)
@@ -512,7 +519,7 @@ def main(data_path, val_data_path, device, epochs, batch_size, lr, patience, mod
         summaries = [train_one(
             TrainJobConfig(
                 model_type=json_model_type, feature_set=feat_sets[0],
-                device=device, num_workers=num_workers,
+                device=device, checkpoint_dir=checkpoint_dir, num_workers=num_workers,
                 use_amp=amp, use_tf32=tf32,
             ),
             train_df, val_df, ablation_hp,
@@ -528,7 +535,7 @@ def main(data_path, val_data_path, device, epochs, batch_size, lr, patience, mod
                 summaries.append(train_one(
                     TrainJobConfig(
                         model_type=model_type, feature_set=feat_set,
-                        device=device, num_workers=num_workers,
+                        device=device, checkpoint_dir=checkpoint_dir, num_workers=num_workers,
                         use_amp=amp, use_tf32=tf32,
                     ),
                     train_df, val_df, hp,
@@ -543,7 +550,7 @@ def main(data_path, val_data_path, device, epochs, batch_size, lr, patience, mod
         print(f'{s["run_name"]:<30s} {s["best_val_loss"]:>14.4f} '
               f'{s["epochs_trained"]:>8d} {s["total_time_s"]:>10.1f}')
 
-    summary_path = os.path.join('train', 'training_summary.json')
+    summary_path = os.path.join(checkpoint_dir, 'training_summary.json')
     with open(summary_path, 'w') as f:
         serializable = []
         for s in summaries:

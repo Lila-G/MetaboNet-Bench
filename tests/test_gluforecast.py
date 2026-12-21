@@ -39,7 +39,6 @@ def test_train_then_predict_uses_time(tmp_path, monkeypatch):
     hparams = {'model_type': 'gluforecast', 'train': {'batch_size': 16},
                'gluforecast': {'d_model': 16, 'n_heads': 2, 'n_layers': 1}}
     (tmp_path / 'hparams.json').write_text(json.dumps(hparams))
-    (tmp_path / 'train').mkdir()  # train.py writes its summary here
     subprocess.run(
         [sys.executable, ROOT / 'train' / 'train.py', '--models', 'gluforecast',
          '--feature_sets', 'cgm', '--data_path', 'train.parquet', '--val_data_path', 'val.parquet',
