@@ -7,3 +7,6 @@ hub/lightgbm/config.json
 other_models/
 __pycache__/
 .DS_Store
+# Event evaluation forecasts and results (derived from the data)
+events/data/
+events/results/
