@@ -79,9 +79,10 @@ class DatsetPreprocessor:
         self.dataset = ds[ds['SequenceID'].isin(valid_sequences)]
 
 
-    def save_data(self):
-        split = 'test' if 'test' in self.dataset_path else 'train'
-        output_path = Path(self.dataset_path).parent / f'metabonet_{split}.parquet'
+    def save_data(self, output_path=None):
+        if output_path is None:
+            split = 'test' if 'test' in self.dataset_path else 'train'
+            output_path = Path(self.dataset_path).parent / f'metabonet_{split}.parquet'
         self.dataset.to_parquet(
             output_path,
             engine="pyarrow",
@@ -97,10 +98,16 @@ class DatsetPreprocessor:
               type=str,
               default='metabonet_public_test.parquet',
               help='Path to the dataset to preprocess')
-def main(force: bool = False, path_to_dataset: str = 'metabonet_public_test.parquet'):
+@click.option('--output_path',
+              type=str,
+              default=None,
+              help='Where to write the preprocessed parquet (default: '
+                   'metabonet_test.parquet or metabonet_train.parquet next to the input)')
+def main(force: bool = False, path_to_dataset: str = 'metabonet_public_test.parquet',
+         output_path: str = None):
     cgm_dataset = DatsetPreprocessor(path_to_dataset)
     cgm_dataset.interpolate_data()
-    cgm_dataset.save_data()
+    cgm_dataset.save_data(output_path)
     print(f"Preprocessed {path_to_dataset} dataset")
 
 

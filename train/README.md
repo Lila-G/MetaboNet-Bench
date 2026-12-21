@@ -4,21 +4,44 @@ Scripts for Optuna search and training LSTM, UniTS, GluForecast, and Gluformer o
 
 ## Prerequisites
 
-From the repository root, install dependencies ([requirements.txt](../requirements.txt)) and download the MetaboNet train split from [metabo-net.org](https://metabo-net.org/).
+From the repository root, install dependencies ([requirements.txt](../requirements.txt)) and download the MetaboNet train and test splits from [metabo-net.org](https://metabo-net.org/).
 
 ## Workflow
 
-1. Place the train split at `data/metabonet_public_train.parquet`.
+1. Place the splits at `data/metabonet_public_train.parquet` and
+   `data/metabonet_public_test.parquet`.
 
-2. Preprocess:
+2. Split participants into train and validation. Every participant with a
+   MetaboNet test row is kept out of both; 15 % of the other participants of
+   each dataset go to validation (seed 42):
 
 ```bash
-python data/preprocess.py --path_to_dataset data/metabonet_public_train.parquet
+python data/build_splits.py \
+  --metabonet data/metabonet_public_train.parquet \
+  --metabonet data/metabonet_public_test.parquet --out_dir data/splits
 ```
 
-This writes `data/metabonet_train.parquet`.
+   MetaboNet splits some test participants in time: their earlier rows are in
+   its train split and go to training (`--use_train_rows_of none` leaves them
+   out). `data/splits/participant_split.csv` lists the group of every
+   participant.
 
-3. Train. To reproduce the published weights, use the hyperparameters in
+3. Preprocess both files:
+
+```bash
+python data/preprocess.py --path_to_dataset data/splits/train_raw.parquet \
+  --output_path data/metabonet_train.parquet
+python data/preprocess.py --path_to_dataset data/splits/validation_raw.parquet \
+  --output_path data/metabonet_validation.parquet
+```
+
+   Training, the Optuna search and the tabular baselines validate on
+   `data/metabonet_validation.parquet` (`--val_data_path`) and stop if it
+   shares a participant with the train file. The published weights were
+   trained before this split, with 15 % of the train sequences held out for
+   validation.
+
+4. Train. To reproduce the published weights, use the hyperparameters in
    [hparams](hparams) (one JSON per model and feature set). `--epochs` is the
    epoch limit; training stops early after 5 epochs without improvement.
 
@@ -48,7 +71,7 @@ On one H200 GPU these took about 1.5 hours (LSTM), 3 hours (UniTS), 6 hours
 (GluForecast), 4.5 hours (Gluformer) and 1 hour (Gluformer-tiny). Loading the
 train split needs about 30 GB of memory.
 
-4. Optionally, search hyperparameters yourself instead (LSTM, UniTS and
+5. Optionally, search hyperparameters yourself instead (LSTM, UniTS and
    GluForecast only), then train from the search output:
 
 ```bash
@@ -65,9 +88,11 @@ on CPU with the published hyperparameters in
 [hparams/tabular.json](hparams/tabular.json):
 
 ```bash
-python train/train_tabular.py ridge data/metabonet_train.parquet other_models/results
+python train/train_tabular.py ridge data/metabonet_train.parquet \
+  data/metabonet_validation.parquet other_models/results
 for v in cgm insulin carbs all; do
-  python train/train_tabular.py lightgbm data/metabonet_train.parquet other_models/results $v
+  python train/train_tabular.py lightgbm data/metabonet_train.parquet \
+    data/metabonet_validation.parquet other_models/results $v
 done
 python scripts/build_other_models_hub.py   # -> hub/ridge, hub/lightgbm
 ```

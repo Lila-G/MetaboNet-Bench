@@ -2,15 +2,15 @@
 
 Each example is one benchmark window: features come from the last 24 of its
 180 input steps (CGM, and insulin and/or carbs by variant, plus hour of day),
-targets are the next 12 CGM values. Windows start every 12 steps, and the
-train/validation split is the one train/train.py uses, so every model in the
-benchmark is fitted and validated on the same sequences.
+targets are the next 12 CGM values. Windows start every 12 steps, and
+validation is the held-out participant file train/train.py also uses, so
+every model in the benchmark is fitted and validated on the same windows.
 
 Hyperparameters are read from train/hparams/tabular.json. Outputs follow the
 layout scripts/build_other_models_hub.py turns into Hub files.
 
-    python train/train_tabular.py ridge <train.parquet> <out_dir>
-    python train/train_tabular.py lightgbm <train.parquet> <out_dir> <variant>
+    python train/train_tabular.py ridge <train.parquet> <validation.parquet> <out_dir>
+    python train/train_tabular.py lightgbm <train.parquet> <validation.parquet> <out_dir> <variant>
 """
 import json
 import pickle
@@ -21,6 +21,9 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from data.build_splits import load_train_val  # noqa: E402
 
 HISTORY, SEQ_LEN, PRED_LEN, STEP = 24, 180, 12, 12
 CHANNELS = {'cgm': ['CGM'], 'insulin': ['CGM', 'Insulin'],
@@ -53,15 +56,6 @@ def windows(df, variant):
         ys.append(seq['CGM'].values.astype(np.float32)[
             starts[:, None] + SEQ_LEN + np.arange(PRED_LEN)])
     return (np.concatenate(xs).astype(np.float32), np.concatenate(ys))
-
-
-def split(df, val_fraction=0.15, seed=42):
-    """The sequence-level split of train/train.py:split_train_val."""
-    seq_ids = df['SequenceID'].unique()
-    np.random.RandomState(seed).shuffle(seq_ids)
-    n_val = max(1, int(len(seq_ids) * val_fraction))
-    val = df['SequenceID'].isin(set(seq_ids[:n_val]))
-    return df[~val], df[val]
 
 
 def report(name, pred, y):
@@ -123,16 +117,16 @@ def train_lightgbm(train, val, out, variant, params):
 
 if __name__ == '__main__':
     kind = sys.argv[1] if len(sys.argv) > 1 else ''
-    if len(sys.argv) != {'ridge': 4, 'lightgbm': 5}.get(kind):
+    if len(sys.argv) != {'ridge': 5, 'lightgbm': 6}.get(kind):
         sys.exit(__doc__)
-    data, out = sys.argv[2], Path(sys.argv[3])
+    data, val_data, out = sys.argv[2], sys.argv[3], Path(sys.argv[4])
     params = json.loads(
         (Path(__file__).parent / 'hparams' / 'tabular.json').read_text())
-    train, val = split(pd.read_parquet(data))
+    train, val = load_train_val(data, val_data)
     print(f'train {train.SequenceID.nunique()} sequences, '
           f'validation {val.SequenceID.nunique()}', flush=True)
     if kind == 'ridge':
         train_ridge(train, val, out, params['ridge'])
     else:
-        variant = sys.argv[4]
+        variant = sys.argv[5]
         train_lightgbm(train, val, out, variant, params['lightgbm'][variant])

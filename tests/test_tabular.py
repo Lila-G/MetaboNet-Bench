@@ -15,14 +15,17 @@ from models.models import get_model  # noqa: E402
 
 def test_train_tabular_and_load_ridge(tmp_path):
     ts = pd.date_range('2021-03-01', periods=400, freq='5min')
-    pd.concat([pd.DataFrame({
+    df = pd.concat([pd.DataFrame({
         'PtID': f'p{i}', 'SequenceID': i, 'DatasetName': 'S', 'DataDtTm': ts,
         'CGM': 140 + 40 * np.sin(np.arange(400) / 20 + i),
         'Insulin': 0.1, 'Carbs': 0.0, 'Keep': True,
-    }) for i in range(8)]).to_parquet(tmp_path / 'train.parquet')
+    }) for i in range(8)])
+    # Validation holds other participants, as data/build_splits.py writes it.
+    df[df['SequenceID'] >= 6].to_parquet(tmp_path / 'val.parquet')
+    df[df['SequenceID'] < 6].to_parquet(tmp_path / 'train.parquet')
     for args in (['ridge'], ['lightgbm', 'cgm']):
         subprocess.run([sys.executable, ROOT / 'train' / 'train_tabular.py',
-                        args[0], tmp_path / 'train.parquet', tmp_path,
+                        args[0], tmp_path / 'train.parquet', tmp_path / 'val.parquet', tmp_path,
                         *args[1:]], check=True)
 
     x = np.full((2, 74), 140.0)
