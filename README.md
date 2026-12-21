@@ -109,15 +109,6 @@ and lead time, with operating points chosen on the validation participants.
 [paper/](paper/README.md) builds every figure and table of the paper from the
 outputs above: each one as a LaTeX float, and the figures as PDF and PNG.
 
-## Tests
-
-```bash
-pytest
-```
-
-The tests run preprocessing and Gluformer training end to end on small
-synthetic data; they need no MetaboNet download.
-
 ## Preprocessing
 
 Preprocessing has three stages. Every parameter is in
@@ -147,6 +138,9 @@ not scored. Counts after each step:
 cat data/metabonet_test.parquet.json        # stages 1 and 2
 python data/windowing.py data/metabonet_test.parquet   # windows left after each rule
 ```
+
+[docs/DATA.md](docs/DATA.md) details the participant groups, every
+preprocessing rule and the counts after each step for the paper's splits.
 
 ## Training workflow
 
@@ -263,3 +257,12 @@ python figures/plot_dts_rmse_column.py --summary figure_summary
 See [figures/README.md](figures/README.md) for what each figure shows and the
 options they share (`--exclude-models`, `--all-variants`,
 `--ablation {all,only,exclude}`, `--figsize W H`).
+
+## Tests
+
+```bash
+pytest
+```
+
+The tests run preprocessing and Gluformer training end to end on small
+synthetic data; they need no MetaboNet download.
