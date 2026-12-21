@@ -5,14 +5,35 @@ Figures of the benchmark results, in three steps:
 ```bash
 # 1. one parquet with every model's predictions, demographics and recent inputs
 python figures/combine_results.py combine --results-dir results \
-    --output combined_results.parquet --metabonet-test data/metabonet_public_test.parquet
+    --output results_summary/combined_with_demographics.parquet \
+    --metabonet-test data/metabonet_public_test.parquet
 # 2. a compact summary (a few MB) that every figure reads
-python figures/summarize_results.py --input combined_results.parquet --out_dir figure_summary
-# 3. the figures
-python figures/plot_model_rmse.py --summary figure_summary
-python figures/plot_rmse_by_bg.py --summary figure_summary --combined --horizon 30
-python figures/plot_meal_correction_combined.py --summary figure_summary
-python figures/plot_dts_rmse_column.py --summary figure_summary
+python figures/summarize_results.py --input results_summary/combined_with_demographics.parquet \
+    --out_dir results_summary/figure_summary
+# 3. the figures, written as PNG in the current folder
+S=results_summary/figure_summary
+python figures/plot_model_rmse.py --summary $S
+python figures/plot_rmse_by_bg.py --summary $S --combined --horizon 30
+python figures/plot_meal_correction_combined.py --summary $S
+python figures/plot_dts_rmse_column.py --summary $S
+```
+
+`results_summary/figure_summary/` is also where [paper/](../paper/README.md)
+looks for the summary by default.
+
+Other inputs of `combine_results.py`:
+
+- the MetaboNet test file can also be given by `$METABONET_TEST_PARQUET`
+  (a local path or an `s3://` URI), and `--no-demographics` skips it;
+- `--results-dir` (or `--input-file`) also accepts a single parquet holding
+  every model, in long format with a `model` column or with one prediction
+  column per model; it is read one model at a time;
+- `add` appends a model to an existing file:
+
+```bash
+python figures/combine_results.py add \
+    --combined results_summary/combined_with_demographics.parquet \
+    --add-files results/my_new_model_results.parquet --replace
 ```
 
 ## Data
@@ -22,7 +43,7 @@ python figures/plot_dts_rmse_column.py --summary figure_summary
   `pred_t0..t11`, t0 = 5 min), and adds the participants' demographics, their
   CGM mean and SD, and the CGM, insulin and carbs just before the prediction
   time, from the MetaboNet test file (`--metabonet-test` or
-  `$METABONET_TEST_PARQUET`). `add` appends a model to an existing file.
+  `$METABONET_TEST_PARQUET`).
 - [summarize_results.py](summarize_results.py) reads that file once, one
   model at a time, and writes sums of errors by participant, condition,
   reference glucose, signed-error bin and DTS zone. RMSE, MARD and their

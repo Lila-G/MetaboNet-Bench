@@ -30,11 +30,20 @@ def mard(pred, label):
     return np.mean(np.abs(pred - label) / np.abs(label)) * 100
 
 
+def model_result_files(results_dir):
+    """The <model>_results.parquet files written by benchmark.py in results_dir.
+
+    combined_results*.parquet files written in the same folder are skipped.
+    """
+    return [path for path in sorted(Path(results_dir).glob('*_results.parquet'))
+            if not path.name.startswith('combined_results')]
+
+
 def load_results(input_path):
     input_path = Path(input_path)
     if input_path.is_dir():
         frames = []
-        for path in sorted(input_path.glob('*_results.parquet')):
+        for path in model_result_files(input_path):
             df = pd.read_parquet(path)
             if 'model' not in df.columns:
                 df['model'] = path.stem.replace('_results', '')

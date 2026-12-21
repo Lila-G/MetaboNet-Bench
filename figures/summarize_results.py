@@ -49,8 +49,8 @@ Output tables (parquet, in --out_dir):
   dts_points.parquet      model, label, pred: a fixed random sample of 30-min
                           predictions per model (seed 0), for error-grid plots.
 
-  python figures/summarize_results.py --input combined_results.parquet \
-      --out_dir figure_summary
+  python figures/summarize_results.py --input results_summary/combined_with_demographics.parquet \
+      --out_dir results_summary/figure_summary
 """
 import argparse
 import sys
