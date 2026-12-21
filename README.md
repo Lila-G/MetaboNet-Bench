@@ -104,6 +104,11 @@ p-values, Holm-adjusted over the pairs of each horizon (`*_p_holm`).
 > 250 mg/dL) events in the measured CGM, sensitivity, false alarms per day
 and lead time, with operating points chosen on the validation participants.
 
+## Paper figures and tables
+
+[paper/](paper/README.md) builds every figure and table of the paper from the
+outputs above: each one as a LaTeX float, and the figures as PDF and PNG.
+
 ## Tests
 
 ```bash

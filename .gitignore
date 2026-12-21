@@ -10,3 +10,6 @@ __pycache__/
 # Event evaluation forecasts and results (derived from the data)
 events/data/
 events/results/
+events/results_cov*/
+# Paper figures, tables and their intermediate files (paper/make_all.sh)
+paper/output/
