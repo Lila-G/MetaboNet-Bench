@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT))
 from data.config import load_config  # noqa: E402
 from data.preprocess import write_preprocessed  # noqa: E402
 from models.models import get_model  # noqa: E402
+from models.tabular_local import TabularLocal  # noqa: E402
 
 
 def test_train_tabular_and_load_ridge(tmp_path):
@@ -53,3 +54,11 @@ def test_train_tabular_and_load_ridge(tmp_path):
     pred = get_model('ridge-all').predict(
         stamps.astype(float), flat, flat * 0, flat * 0)
     assert pred.shape == (2, 12) and np.abs(pred - 140).max() < 20
+
+    # The trained folder itself loads as a benchmark model (METABONET_TABULAR_DIR).
+    for kind, variant in (('ridge', 'all'), ('lightgbm', 'cgm')):
+        local = TabularLocal(kind, variant, tmp_path).predict(
+            stamps, flat, flat * 0, flat * 0)
+        assert local.shape == (2, 12) and np.isfinite(local).all()
+    assert np.allclose(TabularLocal('ridge', 'all', tmp_path).predict(
+        stamps, flat, flat * 0, flat * 0), ridge['model'].predict(x))
