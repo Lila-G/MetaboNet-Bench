@@ -28,7 +28,6 @@ def test_train_then_predict(tmp_path, monkeypatch):
     hparams = {'model_type': 'gluformer', 'train': {'batch_size': 16},
                'gluformer': {'d_model': 24, 'n_heads': 4, 'd_fcn': 32}}
     (tmp_path / 'hparams.json').write_text(json.dumps(hparams))
-    (tmp_path / 'train').mkdir()  # train.py writes its summary here
     subprocess.run(
         [sys.executable, ROOT / 'train' / 'train.py', '--models', 'gluformer',
          '--feature_sets', 'cgm', '--data_path', 'train.parquet', '--val_data_path', 'val.parquet',

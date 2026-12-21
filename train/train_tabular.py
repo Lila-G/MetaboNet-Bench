@@ -6,11 +6,14 @@ targets are the next 12 CGM values. Windows follow data/windowing.py, and
 validation is the held-out participant file train/train.py also uses, so
 every model in the benchmark is fitted and validated on the same windows.
 
-Hyperparameters are read from train/hparams/tabular.json. Outputs follow the
-layout scripts/build_other_models_hub.py turns into Hub files.
+Hyperparameters are read from train/hparams/tabular.json, or from the file
+given with --hparams (train/tune_tabular.py writes one). A LightGBM entry
+with early_stopping_rounds stops each horizon early on the validation
+windows, num_iterations being the cap. Outputs follow the layout
+scripts/build_other_models_hub.py turns into Hub files.
 
-    python train/train_tabular.py ridge <train.parquet> <validation.parquet> <out_dir>
-    python train/train_tabular.py lightgbm <train.parquet> <validation.parquet> <out_dir> <variant>
+    python train/train_tabular.py ridge <train.parquet> <validation.parquet> <out_dir> [--hparams F]
+    python train/train_tabular.py lightgbm <train.parquet> <validation.parquet> <out_dir> <variant> [--hparams F]
 """
 import json
 import pickle
@@ -96,6 +99,7 @@ def train_lightgbm(train, val, out, variant, params):
     import lightgbm as lgb
     params = dict(params)
     rounds = params.pop('num_iterations')
+    stop = params.pop('early_stopping_rounds', None)
     (x, y), (xv, yv) = windows(train, variant), windows(val, variant)
     print(f'lightgbm-{variant}: {len(x):,} rows, {x.shape[1]} features, '
           f'{rounds} rounds, {params}', flush=True)
@@ -104,30 +108,42 @@ def train_lightgbm(train, val, out, variant, params):
     pred = np.empty_like(yv)
     for h in range(PRED_LEN):
         t0 = time.time()
-        booster = lgb.train(params, lgb.Dataset(
-            x, label=y[:, h], feature_name=feature_names(variant)),
-            num_boost_round=rounds)
+        data = lgb.Dataset(x, label=y[:, h], feature_name=feature_names(variant))
+        if stop:
+            booster = lgb.train(
+                params, data, num_boost_round=rounds,
+                valid_sets=[lgb.Dataset(xv, label=yv[:, h], reference=data)],
+                callbacks=[lgb.early_stopping(stop, verbose=False)])
+        else:
+            booster = lgb.train(params, data, num_boost_round=rounds)
         booster.save_model(str(dst / f'horizon_{h:02d}.txt'))
         pred[:, h] = booster.predict(xv)
         rmse = float(np.sqrt(((pred[:, h] - yv[:, h]) ** 2).mean()))
-        print(f'  horizon {h:02d}: validation RMSE {rmse:.2f} '
+        print(f'  horizon {h:02d}: validation RMSE {rmse:.2f}, '
+              f'{booster.best_iteration or booster.num_trees()} trees '
               f'[{time.time() - t0:.0f}s]', flush=True)
     metrics = report(f'lightgbm-{variant}', pred, yv)
     (dst / 'metrics.json').write_text(json.dumps(metrics, indent=2))
 
 
 if __name__ == '__main__':
-    kind = sys.argv[1] if len(sys.argv) > 1 else ''
-    if len(sys.argv) != {'ridge': 5, 'lightgbm': 6}.get(kind):
+    args = sys.argv[1:]
+    hparams = Path(__file__).parent / 'hparams' / 'tabular.json'
+    if '--hparams' in args:
+        i = args.index('--hparams')
+        hparams = Path(args[i + 1])
+        del args[i:i + 2]
+    kind = args[0] if args else ''
+    if len(args) != {'ridge': 4, 'lightgbm': 5}.get(kind):
         sys.exit(__doc__)
-    data, val_data, out = sys.argv[2], sys.argv[3], Path(sys.argv[4])
-    params = json.loads(
-        (Path(__file__).parent / 'hparams' / 'tabular.json').read_text())
+    data, val_data, out = args[1], args[2], Path(args[3])
+    params = json.loads(hparams.read_text())
+    print(f'hyperparameters from {hparams}', flush=True)
     train, val = load_train_val(data, val_data)
     print(f'train {train.SequenceID.nunique()} sequences, '
           f'validation {val.SequenceID.nunique()}', flush=True)
     if kind == 'ridge':
         train_ridge(train, val, out, params['ridge'])
     else:
-        variant = sys.argv[5]
+        variant = args[4]
         train_lightgbm(train, val, out, variant, params['lightgbm'][variant])

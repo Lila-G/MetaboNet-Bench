@@ -44,8 +44,14 @@ Model names accepted by `--model`:
 | `ridge-cgm`, `ridge-insulin`, `ridge-carbs`, `ridge-all` (also `ridge`) | [hub/ridge](hub/ridge) in this repository |
 | `lightgbm-cgm`, `lightgbm-insulin`, `lightgbm-carbs`, `lightgbm-all` (also `lightgbm`) | Hub ([LightGBM](https://huggingface.co/anonymous-4FAD/LightGBMGlucosePrediction)) |
 
-All of these weights were trained on the train split preprocessed with this
-repository, using the hyperparameters in [train/hparams](train/hparams).
+The weights currently in `checkpoints/` and on the Hub were trained with an
+earlier version of this repository (sequence-level validation split, earlier
+preprocessing and hyperparameters). The models retrained for the paper, with
+the participant splits, the three-stage preprocessing and the hyperparameters
+in [train/hparams](train/hparams), will be published at the same places. Until
+then, the GluForecast checkpoints, trained without time inputs, cannot be
+loaded; see [train/README.md](train/README.md) to benchmark locally trained
+weights.
 
 On macOS, LightGBM and PyTorch cannot run in the same process. Benchmark
 LightGBM on its own with `METABONET_PRELOAD_LIGHTGBM=1 python benchmark.py
