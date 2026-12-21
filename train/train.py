@@ -38,7 +38,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from models.lstm import LSTMModel
 from models.UniTS import build_units_model
-from models.gluforecast import GluForecastModel
+from models.gluforecast import GluForecastModel, time_features
 from models.gluformer import GluformerModel, gluformer_features
 from data.build_splits import load_train_val
 from train.hparams import (
@@ -110,9 +110,11 @@ class GlucoseDataset(Dataset):
     """Sliding-window dataset over preprocessed MetaboNet parquet."""
 
     def __init__(self, df: pd.DataFrame, feature_cols: list[str],
-                 featurize=None):
+                 featurize=None, with_time: bool = False):
         self.feature_cols = feature_cols
         self.featurize = featurize
+        # with_time: append time_features() after the feature columns (GluForecast).
+        self.with_time = with_time
         self.windows: list[tuple[np.ndarray, np.ndarray]] = []
         self._build_windows(df)
 
@@ -129,6 +131,9 @@ class GlucoseDataset(Dataset):
             )
             if self.featurize:
                 features = self.featurize(seq_data['DataDtTm'].values, cgm)
+            if self.with_time:
+                features = np.concatenate(
+                    [features, time_features(seq_data['DataDtTm'].values)], axis=1)
 
             # Windows every hour, kept under the rules of data/windowing.py.
             for i in window_starts(seq_data, rules):
@@ -342,8 +347,9 @@ def train_one(
         print(f'{"="*70}')
 
     featurize = gluformer_features if job.model_type == 'gluformer' else None
-    train_ds = GlucoseDataset(train_df, feature_cols, featurize)
-    val_ds = GlucoseDataset(val_df, feature_cols, featurize)
+    with_time = job.model_type == 'gluforecast'
+    train_ds = GlucoseDataset(train_df, feature_cols, featurize, with_time)
+    val_ds = GlucoseDataset(val_df, feature_cols, featurize, with_time)
     if not quiet:
         print(f'  Train windows: {len(train_ds)},  Val windows: {len(val_ds)}')
 
@@ -399,6 +405,8 @@ def train_one(
             'train_hparams': asdict(ablation_hp.train),
             f'{job.model_type}_hparams': asdict(model_hp),
         }
+        if job.model_type == 'gluforecast':
+            ckpt['time_inputs'] = True
         torch.save(ckpt, ckpt_path)
         if not quiet:
             print(f'  Checkpoint saved to {ckpt_path}')

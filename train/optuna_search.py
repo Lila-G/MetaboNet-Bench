@@ -140,8 +140,9 @@ def run_one_study(
 ) -> None:
     feature_cols = FEATURE_SETS[feature_set]
     input_dim = len(feature_cols)
-    train_ds = GlucoseDataset(train_df, feature_cols)
-    val_ds = GlucoseDataset(val_df, feature_cols)
+    with_time = model_type == 'gluforecast'
+    train_ds = GlucoseDataset(train_df, feature_cols, with_time=with_time)
+    val_ds = GlucoseDataset(val_df, feature_cols, with_time=with_time)
     target_is_mgdl_scale = bool(val_df['CGM'].median() > 20)
 
     sampler = optuna.samplers.TPESampler(seed=seed)
