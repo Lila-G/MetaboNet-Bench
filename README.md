@@ -97,6 +97,13 @@ with the same participant resamples for both models. The output gives the
 RMSE, MARD, DTS zone A and DTS zones C-E differences with their 95 % CI and
 p-values, Holm-adjusted over the pairs of each horizon (`*_p_holm`).
 
+## Hypo- and hyperglycemia alarms
+
+[events/](events/README.md) evaluates the models as alarms: a forecast every
+5 min on the benchmark's windows, hypo (< 70, < 54 mg/dL) and hyper (> 180,
+> 250 mg/dL) events in the measured CGM, sensitivity, false alarms per day
+and lead time, with operating points chosen on the validation participants.
+
 ## Tests
 
 ```bash
