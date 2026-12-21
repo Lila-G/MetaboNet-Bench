@@ -9,6 +9,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from data.build_splits import load_train_val  # noqa: E402
+from data.config import load_config  # noqa: E402
+from data.preprocess import write_preprocessed  # noqa: E402
 
 
 def rows(source, pid, start, n, is_test):
@@ -46,12 +48,19 @@ def test_splits_keep_test_participants_out(tmp_path):
     assert not set(zip(tr['source_file'], tr['id'])) & set(zip(va['source_file'], va['id']))
 
 
-def test_load_train_val_rejects_shared_participants(tmp_path):
+def test_load_train_val_checks_participants_and_config(tmp_path):
+    config = load_config()
     df = pd.DataFrame({'DatasetName': ['A', 'A'], 'PtID': ['p1', 'p2'], 'CGM': [1.0, 2.0]})
-    df.to_parquet(tmp_path / 'train.parquet')
-    df.iloc[1:].to_parquet(tmp_path / 'val.parquet')
+    write_preprocessed(df, tmp_path / 'train.parquet', config)
+    write_preprocessed(df.iloc[1:], tmp_path / 'val.parquet', config)
     with pytest.raises(ValueError, match='1 participants'):
         load_train_val(tmp_path / 'train.parquet', tmp_path / 'val.parquet')
-    df.iloc[1:].assign(DatasetName='B').to_parquet(tmp_path / 'val.parquet')
+    write_preprocessed(df.iloc[1:].assign(DatasetName='B'), tmp_path / 'val.parquet', config)
     train, val = load_train_val(tmp_path / 'train.parquet', tmp_path / 'val.parquet')
     assert len(train) == 2 and len(val) == 1
+    assert train.attrs['window_selection'] == config['window_selection']
+    other = load_config()
+    other['window_selection']['meal_lookback_minutes'] = 360
+    write_preprocessed(df.iloc[1:].assign(DatasetName='B'), tmp_path / 'val.parquet', other)
+    with pytest.raises(ValueError, match='different configurations'):
+        load_train_val(tmp_path / 'train.parquet', tmp_path / 'val.parquet')
