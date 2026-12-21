@@ -12,6 +12,8 @@ python events/predict.py --cohort validation --model zoh,le,ridge-cgm
 python events/predict.py --cohort test --model zoh,le,ridge-cgm
 # 2. events, alarms, threshold sweep, operating points and CIs, per model
 python events/run_events.py --model ridge-cgm
+# 3. figures
+python events/plot_events.py --models zoh,le,ridge-cgm
 ```
 
 1. [predict.py](predict.py) predicts at every 5-min step t whose window (the
@@ -27,6 +29,11 @@ python events/run_events.py --model ridge-cgm
    over participants. With `data/splits/participant_split.csv` it also
    reports known (MetaboNet test participants with training rows) and novel
    test participants.
+
+3. [plot_events.py](plot_events.py) draws, per event, the sensitivity
+   against false alarms per day of each model (one line per minimum lead),
+   and the sample-level precision-recall curves:
+   `python events/plot_events.py --models zoh,le,ridge-cgm`.
 
 Definitions are in [core.py](core.py) and parameters in
 [config.json](config.json). Tests: `pytest tests/test_events.py`.

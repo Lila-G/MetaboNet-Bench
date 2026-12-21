@@ -174,10 +174,10 @@ See [hub/README.md](hub/README.md) for details.
 
 ## Generate figures
 
-Producing the paper's figures takes three steps: (1) run the benchmark for
-each model you want to compare, (2) merge the per-model result files into a
-single parquet enriched with subject demographics from MetaboNet, and (3) run
-the figure scripts against the merged parquet.
+Producing the figures takes three steps: (1) run the benchmark for each
+model you want to compare, (2) merge the per-model result files into a
+single parquet enriched with subject demographics from MetaboNet, and (3)
+summarize it and run the figure scripts.
 
 ### 1. Generate per-model results
 
@@ -242,21 +242,19 @@ python figures/combine_results.py add \
     --replace          # optional: replace prior rows for the same model
 ```
 
-### 3. Render the figures
+### 3. Summarize, then render the figures
 
-`figures/run_all.sh` drives every plot script against the combined parquet
-and writes PNGs into a single output directory:
+The figures read a compact summary of the combined parquet (a few MB),
+written once:
 
 ```bash
-bash figures/run_all.sh combined_results.parquet figures/out
+python figures/summarize_results.py --input combined_results.parquet --out_dir figure_summary
+python figures/plot_model_rmse.py --summary figure_summary
+python figures/plot_rmse_by_bg.py --summary figure_summary --combined --horizon 30
+python figures/plot_meal_correction_combined.py --summary figure_summary
+python figures/plot_dts_rmse_column.py --summary figure_summary
 ```
 
-Both arguments are optional:
-
-- Arg 1 (`INPUT_PARQUET`) defaults to `combined_results_with_aux.parquet`.
-- Arg 2 (`OUT_DIR`) defaults to `figures/out` (created if missing).
-
-To render a single chart instead of the whole sweep, run the corresponding
-script directly. See `figures/README.md` for the full list. Most figure scripts share a common filter surface
-(`--exclude-models`, `--all-variants`, `--ablation {all,only,exclude}`,
-`--figsize W H`).
+See [figures/README.md](figures/README.md) for what each figure shows and the
+options they share (`--exclude-models`, `--all-variants`,
+`--ablation {all,only,exclude}`, `--figsize W H`).
