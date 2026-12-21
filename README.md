@@ -24,7 +24,8 @@ Download the public MetaboNet splits from [metabo-net.org](https://metabo-net.or
 python data/preprocess.py --path_to_dataset data/metabonet_public_test.parquet
 ```
 
-This writes `data/metabonet_test.parquet`.
+This writes `data/metabonet_test.parquet`, preprocessed exactly like the
+training data (see [Preprocessing](#preprocessing)).
 
 3. Run the benchmark for one or more models:
 
@@ -81,6 +82,36 @@ pytest
 
 The tests run preprocessing and Gluformer training end to end on small
 synthetic data; they need no MetaboNet download.
+
+## Preprocessing
+
+Preprocessing has three stages. Every parameter is in
+[data/preprocessing.yaml](data/preprocessing.yaml), with the values used in
+the paper as defaults.
+
+1. **Datasets and participants** ([data/dataset_processors/metabonet.py](data/dataset_processors/metabonet.py)):
+   datasets without any carbohydrate entry and participants on multiple daily
+   injections are excluded.
+2. **Continuous series** ([data/preprocess.py](data/preprocess.py)): each
+   participant's data is put on a 5-minute grid, CGM gaps of up to 20 minutes
+   are linearly interpolated, and missing insulin and carbohydrate values are
+   set to 0.
+3. **Window selection** ([data/windowing.py](data/windowing.py)): a 15-hour
+   input ending at the prediction time t and the next hour of CGM, a window
+   every hour. A window is kept only if (1) it has no missing CGM value,
+   (2) its input has no period of zero insulin longer than 2 hours and (3) the
+   24 hours before t contain a carbohydrate entry.
+
+`data/preprocess.py` runs stages 1 and 2 and stores the configuration in the
+parquet it writes; training and the benchmark select windows with the rules
+of that configuration. To change a parameter, copy the YAML file, edit it and
+pass it with `--config`. Interpolated CGM targets are used for training but
+not scored. Counts after each step:
+
+```bash
+cat data/metabonet_test.parquet.json        # stages 1 and 2
+python data/windowing.py data/metabonet_test.parquet   # windows left after each rule
+```
 
 ## Training workflow
 
