@@ -111,3 +111,41 @@ def dts_zones(labels, predictions):
         lower = np.where(r <= ref0, 0.0, low * (r - ref0) + 50)
         k += (p > upper) | (p < lower)
     return np.array(list('ABCDE'))[k]
+
+
+def cluster_ids(df):
+    """Participant code per row: (dataset, patient_id), as patient ids repeat across datasets."""
+    if 'dataset' in df.columns:
+        keys = df['dataset'].astype(str) + '/' + df['patient_id'].astype(str)
+    else:
+        keys = df['patient_id'].astype(str)
+    return pd.factorize(keys)[0]
+
+
+def participant_weights(n_groups, n_bootstrap, seed):
+    """How many times each participant is drawn in each resample, (n_bootstrap, n_groups)."""
+    rng = np.random.default_rng(seed)
+    return rng.multinomial(n_groups, np.full(n_groups, 1.0 / n_groups),
+                           size=n_bootstrap).astype(np.float64)
+
+
+def cluster_bootstrap_mean_ci(values, clusters, n_bootstrap, ci, seed,
+                              transform=lambda x: x):
+    """Bootstrap CI of the pooled mean of values, resampling whole participants.
+
+    Each resample draws as many participants as there are, with replacement,
+    and recomputes sum(values) / count over their rows. The estimate is the
+    same pooled mean as bootstrap_mean_ci; only the CI differs, because the
+    predictions of one participant are not independent.
+    """
+    values = np.asarray(values, dtype=np.float64)
+    codes = pd.factorize(np.asarray(clusters))[0]
+    n_groups = int(codes.max()) + 1
+    sums = np.bincount(codes, weights=values, minlength=n_groups)
+    counts = np.bincount(codes, minlength=n_groups).astype(np.float64)
+    weights = participant_weights(n_groups, n_bootstrap, seed)
+    samples = (weights @ sums) / (weights @ counts)
+    alpha = (100 - ci) / 2
+    estimate = transform(values.mean())
+    lower, upper = transform(np.percentile(samples, [alpha, 100 - alpha]))
+    return float(estimate), float(lower), float(upper)
